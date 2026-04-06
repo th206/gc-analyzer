@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DNA/RNA GC Content Analyzer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: #7dd3fc;
+      margin-bottom: 0.25rem;
+      letter-spacing: -0.5px;
+    }
+
+    .subtitle {
+      color: #64748b;
+      font-size: 0.9rem;
+      margin-bottom: 2rem;
+    }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 1.5rem;
+      width: 100%;
+      max-width: 700px;
+      margin-bottom: 1.25rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.5rem;
+    }
+
+    textarea {
+      width: 100%;
+      height: 140px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: #e2e8f0;
+      font-family: 'Courier New', monospace;
+      font-size: 0.95rem;
+      padding: 0.75rem;
+      resize: vertical;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    textarea:focus { border-color: #38bdf8; }
+
+    .controls {
+      display: flex;
+      gap: 0.75rem;
+      margin-top: 1rem;
+      flex-wrap: wrap;
+    }
+
+    button {
+      padding: 0.6rem 1.4rem;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+
+    button:active { transform: scale(0.97); }
+
+    #analyzeBtn {
+      background: #0ea5e9;
+      color: #fff;
+      flex: 1;
+    }
+
+    #analyzeBtn:hover { opacity: 0.9; }
+
+    #clearBtn {
+      background: #334155;
+      color: #94a3b8;
+    }
+
+    #clearBtn:hover { background: #475569; }
+
+    .example-btns {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-top: 0.75rem;
+    }
+
+    .example-btn {
+      background: #1e3a5f;
+      color: #7dd3fc;
+      border: 1px solid #1d4ed8;
+      border-radius: 6px;
+      padding: 0.3rem 0.75rem;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .example-btn:hover { background: #1d4ed8; }
+
+    /* Results */
+    #results { display: none; width: 100%; max-width: 700px; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .stat-box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 1rem;
+      text-align: center;
+    }
+
+    .stat-box .value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      line-height: 1.1;
+    }
+
+    .stat-box .stat-label {
+      font-size: 0.75rem;
+      color: #64748b;
+      margin-top: 0.25rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .gc   { color: #34d399; }
+    .at   { color: #fb923c; }
+    .g    { color: #a78bfa; }
+    .c    { color: #60a5fa; }
+    .a    { color: #f87171; }
+    .t    { color: #fbbf24; }
+    .u    { color: #f472b6; }
+    .len  { color: #94a3b8; }
+    .invalid { color: #f87171; }
+
+    /* GC meter */
+    .meter-wrap { margin-bottom: 1rem; }
+
+    .meter-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: #64748b;
+      margin-bottom: 0.4rem;
+    }
+
+    .meter-bar {
+      height: 14px;
+      background: #0f172a;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #334155;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0ea5e9, #34d399);
+      transition: width 0.5s ease;
+    }
+
+    /* Classification badge */
+    .classification {
+      display: inline-block;
+      padding: 0.3rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+    }
+
+    .cls-low    { background: #431407; color: #fb923c; }
+    .cls-normal { background: #052e16; color: #4ade80; }
+    .cls-high   { background: #1e1b4b; color: #a5b4fc; }
+
+    /* Sequence type badge */
+    .seq-type {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.25rem 0.65rem;
+      border-radius: 6px;
+      display: inline-block;
+      margin-bottom: 1rem;
+      margin-right: 0.5rem;
+    }
+
+    .type-dna { background: #0c4a6e; color: #7dd3fc; }
+    .type-rna { background: #4c1d95; color: #c4b5fd; }
+    .type-mix { background: #422006; color: #fdba74; }
+
+    /* Invalid chars warning */
+    .warning {
+      background: #431407;
+      border: 1px solid #b45309;
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      font-size: 0.85rem;
+      color: #fbbf24;
+      margin-bottom: 1rem;
+    }
+
+    /* Sequence breakdown chart */
+    .bar-chart { width: 100%; }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      margin-bottom: 0.45rem;
+      font-size: 0.85rem;
+    }
+
+    .bar-row .nuc {
+      width: 20px;
+      font-weight: 700;
+      font-family: monospace;
+    }
+
+    .bar-track {
+      flex: 1;
+      background: #0f172a;
+      border-radius: 999px;
+      height: 10px;
+      overflow: hidden;
+    }
+
+    .bar-inner {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.5s ease;
+    }
+
+    .bar-pct {
+      width: 45px;
+      text-align: right;
+      color: #64748b;
+      font-size: 0.8rem;
+    }
+
+    .bar-count {
+      width: 60px;
+      text-align: right;
+      color: #475569;
+      font-size: 0.78rem;
+    }
+
+    /* Sequence viewer */
+    .seq-viewer {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 0.75rem;
+      font-family: 'Courier New', monospace;
+      font-size: 0.82rem;
+      line-height: 1.8;
+      word-break: break-all;
+      max-height: 160px;
+      overflow-y: auto;
+    }
+
+    .seq-viewer span.G { color: #a78bfa; }
+    .seq-viewer span.C { color: #60a5fa; }
+    .seq-viewer span.A { color: #f87171; }
+    .seq-viewer span.T { color: #fbbf24; }
+    .seq-viewer span.U { color: #f472b6; }
+    .seq-viewer span.X { color: #ef4444; text-decoration: underline; }
+
+    .section-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #475569;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      margin-bottom: 0.6rem;
+    }
+
+    footer {
+      margin-top: 2rem;
+      color: #334155;
+      font-size: 0.78rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>DNA / RNA GC Analyzer</h1>
+  <p class="subtitle">Calculate GC content and nucleotide composition of a sequence</p>
+
+  <div class="card">
+    <label for="seqInput">Sequence Input</label>
+    <textarea id="seqInput" placeholder="Paste your DNA or RNA sequence here (FASTA format supported)&#10;e.g. ATGCGATCGATCGCTAGCTAGCGCG..."></textarea>
+
+    <div class="example-btns">
+      <span style="font-size:0.78rem;color:#475569;align-self:center;">Examples:</span>
+      <button class="example-btn" onclick="loadExample('dna')">Sample DNA</button>
+      <button class="example-btn" onclick="loadExample('rna')">Sample RNA</button>
+      <button class="example-btn" onclick="loadExample('gc_rich')">GC-rich</button>
+      <button class="example-btn" onclick="loadExample('at_rich')">AT-rich</button>
+    </div>
+
+    <div class="controls">
+      <button id="analyzeBtn" onclick="analyze()">Analyze</button>
+      <button id="clearBtn" onclick="clearAll()">Clear</button>
+    </div>
+  </div>
+
+  <div id="results">
+    <div class="card">
+      <div id="seqTypeBadge"></div>
+      <div id="classificationBadge"></div>
+
+      <div class="meter-wrap">
+        <div class="meter-header">
+          <span>AT content</span>
+          <span id="gcPctLabel" style="color:#34d399;font-weight:700;"></span>
+          <span>GC content</span>
+        </div>
+        <div class="meter-bar">
+          <div class="meter-fill" id="meterFill" style="width:0%"></div>
+        </div>
+      </div>
+
+      <div class="stats-grid" id="statsGrid"></div>
+
+      <div id="warningBox"></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Nucleotide Breakdown</div>
+      <div class="bar-chart" id="barChart"></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Colored Sequence</div>
+      <div class="seq-viewer" id="seqViewer"></div>
+    </div>
+  </div>
+
+  <footer>Runs entirely in your browser &mdash; no data is sent anywhere.</footer>
+
+  <script>
+    const EXAMPLES = {
+      dna: 'ATGCGATCGATCGCTAGCTAGCGCGTATGCGCTAGCGATCGATCGCTAGCATGCGATCGATCGCTAGCTAGCGCGT',
+      rna: 'AUGCGAUCGAUCGCUAGCUAGCGCGUAUGCGCUAGCGAUCGAUCGCUAGCAUGCGAUCGAUCGCUAGCUAGCGCGU',
+      gc_rich: 'GCGCGCGCGGCGCGCCCGCGGCGCGCGCGGCGCGCCCGCGGCGCGCGCGGCGCGCCCGCGGCGCGCGCGGCGCGC',
+      at_rich: 'ATATATATAAATATATATAAATATATATAAATATATATAAATATATATAAATATATATAAATATATATAAATATATAT',
+    };
+
+    function loadExample(key) {
+      document.getElementById('seqInput').value = EXAMPLES[key];
+      analyze();
+    }
+
+    function clearAll() {
+      document.getElementById('seqInput').value = '';
+      document.getElementById('results').style.display = 'none';
+    }
+
+    function parseFasta(raw) {
+      const lines = raw.split('\n');
+      let seq = '';
+      for (const line of lines) {
+        if (line.startsWith('>') || line.startsWith(';')) continue;
+        seq += line.trim();
+      }
+      return seq.toUpperCase().replace(/\s/g, '');
+    }
+
+    function classify(gcPct) {
+      if (gcPct < 40) return { label: 'AT-rich (GC < 40%)', cls: 'cls-low' };
+      if (gcPct <= 60) return { label: 'Balanced (40–60%)', cls: 'cls-normal' };
+      return { label: 'GC-rich (GC > 60%)', cls: 'cls-high' };
+    }
+
+    function detectType(counts) {
+      const hasU = (counts['U'] || 0) > 0;
+      const hasT = (counts['T'] || 0) > 0;
+      if (hasU && hasT) return { label: 'Mixed / Ambiguous', cls: 'type-mix' };
+      if (hasU) return { label: 'RNA', cls: 'type-rna' };
+      return { label: 'DNA', cls: 'type-dna' };
+    }
+
+    function colorize(seq) {
+      const valid = new Set(['A','T','G','C','U']);
+      return seq.split('').map(ch => {
+        const cls = valid.has(ch) ? ch : 'X';
+        return `<span class="${cls}">${ch}</span>`;
+      }).join('');
+    }
+
+    function pct(n, total) {
+      return total === 0 ? 0 : (n / total * 100);
+    }
+
+    function fmt(n) {
+      return n.toFixed(2);
+    }
+
+    function analyze() {
+      const raw = document.getElementById('seqInput').value;
+      if (!raw.trim()) return;
+
+      const seq = parseFasta(raw);
+      const total = seq.length;
+
+      // Count nucleotides
+      const counts = { A: 0, T: 0, G: 0, C: 0, U: 0, other: 0 };
+      for (const ch of seq) {
+        if (ch in counts) counts[ch]++;
+        else counts.other++;
+      }
+
+      const gc = counts.G + counts.C;
+      const gcPct = pct(gc, total);
+      const atPct = 100 - gcPct;
+
+      // Sequence type
+      const typeInfo = detectType(counts);
+
+      // Classification
+      const cls = classify(gcPct);
+
+      // Render type badge
+      document.getElementById('seqTypeBadge').innerHTML =
+        `<span class="seq-type ${typeInfo.cls}">${typeInfo.label}</span>`;
+
+      // Classification badge
+      document.getElementById('classificationBadge').innerHTML =
+        `<span class="classification ${cls.cls}">${cls.label}</span>`;
+
+      // GC meter
+      document.getElementById('gcPctLabel').textContent = fmt(gcPct) + '%';
+      setTimeout(() => {
+        document.getElementById('meterFill').style.width = gcPct + '%';
+      }, 50);
+
+      // Stats grid
+      const isRNA = typeInfo.label === 'RNA';
+      const atLabel = isRNA ? 'AU Content' : 'AT Content';
+      const tOrU = isRNA ? 'U' : 'T';
+
+      document.getElementById('statsGrid').innerHTML = `
+        <div class="stat-box"><div class="value len">${total.toLocaleString()}</div><div class="stat-label">Length (nt)</div></div>
+        <div class="stat-box"><div class="value gc">${fmt(gcPct)}%</div><div class="stat-label">GC Content</div></div>
+        <div class="stat-box"><div class="value at">${fmt(atPct)}%</div><div class="stat-label">${atLabel}</div></div>
+        <div class="stat-box"><div class="value g">${counts.G.toLocaleString()}</div><div class="stat-label">G count</div></div>
+        <div class="stat-box"><div class="value c">${counts.C.toLocaleString()}</div><div class="stat-label">C count</div></div>
+        <div class="stat-box"><div class="value a">${counts.A.toLocaleString()}</div><div class="stat-label">A count</div></div>
+        <div class="stat-box"><div class="${isRNA ? 'u' : 't'} value">${(isRNA ? counts.U : counts.T).toLocaleString()}</div><div class="stat-label">${tOrU} count</div></div>
+      `;
+
+      // Warning
+      document.getElementById('warningBox').innerHTML = counts.other > 0
+        ? `<div class="warning">Warning: ${counts.other} unrecognized character(s) found and excluded from GC calculation. Check for ambiguity codes (N, R, Y…) or invalid characters.</div>`
+        : '';
+
+      // Bar chart
+      const nucs = isRNA
+        ? [['G','#a78bfa'], ['C','#60a5fa'], ['A','#f87171'], ['U','#f472b6']]
+        : [['G','#a78bfa'], ['C','#60a5fa'], ['A','#f87171'], ['T','#fbbf24']];
+
+      const validTotal = total - counts.other;
+      let barHTML = '';
+      for (const [n, color] of nucs) {
+        const cnt = counts[n] || 0;
+        const p = pct(cnt, validTotal);
+        barHTML += `
+          <div class="bar-row">
+            <span class="nuc" style="color:${color}">${n}</span>
+            <div class="bar-track">
+              <div class="bar-inner" style="width:${p}%;background:${color}"></div>
+            </div>
+            <span class="bar-pct">${fmt(p)}%</span>
+            <span class="bar-count">${cnt.toLocaleString()} nt</span>
+          </div>`;
+      }
+      document.getElementById('barChart').innerHTML = barHTML;
+
+      // Colored sequence (cap at 5000 chars for performance)
+      const displaySeq = seq.length > 5000 ? seq.slice(0, 5000) : seq;
+      const truncNote = seq.length > 5000
+        ? `<div style="color:#475569;font-size:0.75rem;margin-top:0.4rem">Showing first 5,000 of ${seq.length.toLocaleString()} characters</div>`
+        : '';
+      document.getElementById('seqViewer').innerHTML = colorize(displaySeq) + truncNote;
+
+      document.getElementById('results').style.display = 'block';
+      document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // Allow Enter key shortcut (Ctrl/Cmd + Enter)
+    document.getElementById('seqInput').addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') analyze();
+    });
+  </script>
+</body>
+</html>
